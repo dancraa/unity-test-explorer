@@ -298,6 +298,7 @@ async function runWorker(project, options) {
         const partial = ran ? '' : `, ${resolved.leaves.length - finished.size} not run`;
         print(`\n${report.formatCounts(counts)}${partial} (${report.formatSeconds(seconds)})`);
     }
+    if (end.cleanupHung) print('Every test finished, but Unity got stuck cleaning up afterwards and was stopped. The results are complete.');
     if (error && !(action === 'check' && end.compileErrors)) process.stderr.write(`${action === 'run' ? 'Run failed: ' : ''}${error}\n`);
 
     if (options.junit) {

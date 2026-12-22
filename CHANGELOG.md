@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+Fixed:
+
+- A worker run no longer hangs when Unity gets stuck cleaning up after the last test. Unity is stopped after a minute and the results are kept, with a note on the command line.
+
+Added:
+
+- The extension provides the `unity-tests` command, so it no longer needs a separate npm install and always matches the extension. If you installed it with npm, you can remove that copy: `npm uninstall --global test-explorer-for-unity`.
+
 ## 0.4.0
 
 Most of this is for the `unity-tests` command. Update the bridge package when prompted.

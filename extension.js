@@ -5,6 +5,7 @@ const { UnityBridge } = require('./bridge');
 const { TestWorker } = require('./worker');
 const logic = require('./logic');
 const install = require('./install');
+const { LAUNCHER_DIR, writeLauncher } = require('./launcher');
 
 const INSTALL_BRIDGE = 'Install';
 const RUN_IN_WORKER = 'Run in Worker';
@@ -12,10 +13,23 @@ const RUN_IN_UNITY = 'Run in Unity';
 const LARGE_RUN_NOTICE_KEY = 'unityTests.largeRunNoticeShown';
 const DURATIONS_KEY = 'unityTests.durations';
 
+/** Makes `unity-tests` run this version, by name in VS Code's terminals and by path elsewhere. */
+function provideCommand(context) {
+    if (context.extensionMode !== vscode.ExtensionMode.Production) return;
+    try {
+        writeLauncher(path.join(context.extensionPath, 'cli.js'));
+        context.environmentVariableCollection.description = 'Adds the unity-tests command';
+        context.environmentVariableCollection.prepend('PATH', LAUNCHER_DIR + path.delimiter);
+    } catch (error) {
+        console.error('Could not write the unity-tests command:', error);
+    }
+}
+
 function activate(context) {
     const folder = (vscode.workspace.workspaceFolders || [])
         .find(f => fs.existsSync(path.join(f.uri.fsPath, 'ProjectSettings', 'ProjectVersion.txt')));
     if (!folder) return;
+    provideCommand(context);
 
     const projectRoot = folder.uri.fsPath;
     const bridge = new UnityBridge(projectRoot);

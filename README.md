@@ -79,11 +79,11 @@ Add a `.unity-test-worker.json` file to your project's root if the worker needs 
 
 ## Command line
 
-The worker can also run from a terminal or CI script, or by a coding agent, whatever the setting says. This creates the worker folder too:
+The worker can also run from a terminal or CI script, or by a coding agent, whatever the setting says. This creates the worker folder too.
+
+The extension comes with the command and keeps it up to date. It needs [Node.js](https://nodejs.org). In VS Code's terminals, `unity-tests` works by name once you've opened a Unity project. Anywhere else, run `~/.unity-tests/unity-tests`, or add that folder to your `PATH`. Without VS Code, such as on a build server, install it with `npm install --global github:dancraa/unity-test-explorer`. npm doesn't update it by itself.
 
 ```shell
-npm install --global github:dancraa/unity-test-explorer
-
 unity-tests                           # every test
 unity-tests PlayerTests               # a class
 unity-tests PlayerTests.Jumps         # one test

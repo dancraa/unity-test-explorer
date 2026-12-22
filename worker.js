@@ -15,6 +15,8 @@ const MIN_FREE_MEMORY_GB = 4;
 // Long enough for a first run, which compiles every assembly.
 const FIRST_EVENT_TIMEOUT_MS = 15 * 60 * 1000;
 const EXIT_GRACE_MS = 30000;
+// For Unity to clean up once every test has its result.
+const CLEANUP_TIMEOUT_MS = 60000;
 const KILL_TIMEOUT_MS = 10000;
 // A run checks for a stop request between files and between events, so it answers quickly.
 const STOP_TIMEOUT_MS = 15000;
@@ -79,6 +81,7 @@ class TestWorker {
         this.lastRunPath = path.join(this.stateDir, 'last-run.json');
         this.libraryCopyPath = path.join(this.stateDir, 'library-copy-incomplete');
         this.logPath = path.join(this.stateDir, 'unity.log');
+        this.cleanupTimeoutMs = CLEANUP_TIMEOUT_MS;
 
         const configFile = path.join(this.projectRoot, CONFIG_FILE);
         this.config = fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : {};
@@ -193,6 +196,17 @@ class TestWorker {
         return { compile: matching(/\berror [A-Z]+\d+\s*:/), other: matching(/Aborting batchmode/) };
     }
 
+    spawnUnity(unityExe) {
+        return spawn(unityExe, [
+            '-batchmode',
+            '-projectPath', this.workerRoot,
+            '-executeMethod', 'VsCodeTests.VsCodeTestBridge.RunInWorker',
+            '-vsCodeTestsWorker', this.stateDir,
+            '-vsCodeTestsOwner', String(process.pid),
+            '-logFile', this.logPath,
+        ], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' });
+    }
+
     async killUnity(pid) {
         killTree(pid);
         // Unity's own project lock would fail a run started before it's really gone.
@@ -280,9 +294,10 @@ class TestWorker {
     /**
      * Syncs and runs the named tests, or every test of the mode when both lists are empty. With
      * `select`, Unity lists its tests first; `select` gets them and returns the names to run, or
-     * null to run none. With `check`, it only compiles. Resolves with the final event: `done`,
-     * `error` or `cancelled`. `onStatus` receives progress text. `wait` queues behind another run,
-     * and for memory. `startedBy` is what others are told holds the worker.
+     * null to run none. With `check`, it only compiles. Resolves with the final event: `done`
+     * (with `cleanupHung` if Unity had to be stopped after the last test), `error` or `cancelled`.
+     * `onStatus` receives progress text. `wait` queues behind another run, and for memory.
+     * `startedBy` is what others are told holds the worker.
      */
     async run({ editNames = [], playNames = [], mode = 'all', check = false, select = null, wait = false, startedBy = 'another program', onEvent, onStatus = () => {}, cancellation }) {
         const isCancelled = () => Boolean(cancellation && cancellation.isCancellationRequested);
@@ -327,14 +342,7 @@ class TestWorker {
 
         onStatus('Starting headless Unity...');
         const start = Date.now();
-        const unity = spawn(unityExe, [
-            '-batchmode',
-            '-projectPath', this.workerRoot,
-            '-executeMethod', 'VsCodeTests.VsCodeTestBridge.RunInWorker',
-            '-vsCodeTestsWorker', this.stateDir,
-            '-vsCodeTestsOwner', String(process.pid),
-            '-logFile', this.logPath,
-        ], { stdio: 'ignore', windowsHide: true, detached: process.platform !== 'win32' });
+        const unity = this.spawnUnity(unityExe);
 
         let exitCode = null;
         let spawnError = null;
@@ -350,6 +358,7 @@ class TestWorker {
         const statuses = new Map();
         let end = null;
         let endedAt = 0;
+        let testsFinishedAt = 0;
 
         const handle = event => {
             seenEvent = true;
@@ -359,6 +368,8 @@ class TestWorker {
             if (event.type === 'done' || event.type === 'error') {
                 end = event;
                 endedAt = Date.now();
+            } else if (event.type === 'testsFinished') {
+                testsFinishedAt = Date.now();
             } else if (event.type !== 'list') {
                 if (event.type === 'started') statuses.set(event.fullName, 'started');
                 if (event.type === 'test') statuses.set(event.fullName, event.status);
@@ -382,6 +393,10 @@ class TestWorker {
 
                 if (end && Date.now() - endedAt > EXIT_GRACE_MS) break;
                 if (!end && isCancelled()) return cancelled();
+                if (!end && testsFinishedAt && Date.now() - testsFinishedAt > this.cleanupTimeoutMs) {
+                    end = { type: 'done', cleanupHung: true };
+                    break;
+                }
                 if (!seenEvent && Date.now() - start > FIRST_EVENT_TIMEOUT_MS) {
                     return fail(`The worker did not start any tests. See ${this.logPath}`);
                 }

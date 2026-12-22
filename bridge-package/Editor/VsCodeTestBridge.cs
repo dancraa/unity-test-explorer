@@ -244,6 +244,13 @@ namespace VsCodeTests
             return true;
         }
 
+        // Every result is in, but the Test Framework still cleans up before it calls RunFinished. Its undo
+        // of everything the tests changed can hang, so unity-tests stops waiting some time after this event.
+        private static void OnWorkerTestsFinished()
+        {
+            if (SessionState.GetString(PendingPlayKey, "") == "") Emit(new BridgeEvent { type = "testsFinished" });
+        }
+
         private static void EndRun(BridgeEvent lastEvent, int workerExitCode)
         {
             Emit(lastEvent);
@@ -456,7 +463,11 @@ namespace VsCodeTests
 
             public void TestFinished(ITestResultAdaptor result)
             {
-                if (result.Test.IsSuite) return;
+                if (result.Test.IsSuite)
+                {
+                    if (WorkerDirectory != null && result.Test.Parent == null) OnWorkerTestsFinished();
+                    return;
+                }
                 Emit(new BridgeEvent
                 {
                     type = "test",
