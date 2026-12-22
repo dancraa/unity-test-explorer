@@ -108,6 +108,14 @@ test('namesByMode splits names by test mode without repeats', () => {
     assert.deepStrictEqual(logic.namesByMode(nodes), { editNames: ['A'], playNames: ['B'] });
 });
 
+test('countLabelOf counts the tests in a suite, and leaves single tests bare', () => {
+    const roots = logic.buildTree(flat);
+    assert.strictEqual(logic.countLabelOf(roots[0]), '2');
+    assert.strictEqual(logic.countLabelOf(fooTests().children[0]), undefined);
+    const many = Array.from({ length: 1234 }, () => ({ isSuite: false, children: [] }));
+    assert.strictEqual(logic.countLabelOf({ isSuite: true, children: many }), '1,234');
+});
+
 test('labelOf marks Play Mode assemblies only', () => {
     assert.strictEqual(logic.labelOf({ name: 'Tests.dll', isAssembly: true, mode: 'edit' }), 'Tests');
     assert.strictEqual(logic.labelOf({ name: 'Tests.dll', isAssembly: true, mode: 'play' }), 'Tests (Play Mode)');

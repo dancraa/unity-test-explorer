@@ -97,6 +97,11 @@ function labelOf(node) {
     return node.mode === 'play' ? `${name} (Play Mode)` : name;
 }
 
+/** The number of tests inside a suite, shown next to its name. Single tests have none. */
+function countLabelOf(node) {
+    return isLeaf(node) ? undefined : leavesOf(node).length.toLocaleString('en-US');
+}
+
 function isTestAssemblyDefinition(text) {
     return /UnityEngine\.TestRunner|UnityEditor\.TestRunner|TestAssemblies/.test(text);
 }
@@ -160,6 +165,7 @@ module.exports = {
     describeSlowTests,
     namesByMode,
     labelOf,
+    countLabelOf,
     isTestAssemblyDefinition,
     indexSources,
     locate,

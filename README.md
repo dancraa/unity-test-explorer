@@ -23,6 +23,8 @@ The bridge is a small Editor-only package at `Packages/com.dancra.vscode-test-br
 
 ## Running tests
 
+The number next to an assembly, namespace, class or parameterized test is how many tests it contains.
+
 Click run on a class or test to run it in your open Editor. Each run first imports the changes you've saved, so unsaved edits in VS Code aren't included.
 
 ### How the Editor behaves during a run

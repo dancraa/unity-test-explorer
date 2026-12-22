@@ -79,6 +79,7 @@ function activate(context) {
         const location = logic.locate(node, classes);
         const uri = location ? vscode.Uri.file(location.path) : undefined;
         const item = controller.createTestItem(node.fullName, logic.labelOf(node), uri);
+        item.description = logic.countLabelOf(node);
         if (location) item.range = new vscode.Range(location.line, 0, location.line, 0);
         nodesByItem.set(item, node);
         if (!node.isSuite) itemsByFullName.set(node.fullName, item);

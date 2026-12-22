@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+Added:
+
+- The Testing tab shows how many tests each assembly, namespace, class and parameterized test contains, without running them.
+
+The bridge package only changes its version number.
+
 ## 0.5.0
 
 Fixed:
